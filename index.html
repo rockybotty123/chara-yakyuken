@@ -2,9 +2,16 @@
 <section id="gameScreen" class="screen hidden"> <h1>石头剪刀布</h1> <div class="character-area"> <img id="gameOpponentImage" src="assets/6.png" alt="对手"> <div id="gameImageFallback" class="image-fallback">✦</div> </div> <div class="status"> <span>玩家衣物：<strong id="playerClothes">3</strong></span> <span>对手衣物：<strong id="opponentClothes">6</strong></span> </div> <div class="result-line" id="roundResult">选择你的出拳。</div> <div class="controls"> <button class="choice" data-choice="rock">石头</button> <button class="choice" data-choice="scissors">剪刀</button> <button class="choice" data-choice="paper">布</button> </div> <div id="history"></div> </section> </div>
 <div id="settlement" class="hidden"> <div class="settlement-content"> <h2>游戏结束</h2> <div id="finalResult"></div> <div class="statistics"> <div class="stat"><strong id="wins">0</strong><small>胜场</small></div> <div class="stat"><strong id="losses">0</strong><small>负场</small></div> <div class="stat"><strong id="draws">0</strong><small>平局次数</small></div> <div class="stat"><strong id="validRounds">0</strong><small>有效回合</small></div> <div class="stat"><strong id="winRate">0%</strong><small>胜率</small></div> </div> <div class="settlement-history"> <h3>历史记录</h3> <div id="finalHistory"></div> </div> <p>点击关闭</p> <button id="closeSettlement">关闭</button> </div> </div>
 <div id="dialogueBox" class="hidden"> <div id="dialogueText"></div> <div id="dialogueOptions" class="hidden"></div> <div class="dialogue-hint" id="dialogueHint">点击继续</div> </div>
-<script> "use strict";
-// 对手贴图路径：可在此处统一替换资源目录。
+
+"use strict";
+
+/* =========================
+   资源路径
+   ========================= */
+
+// 对手贴图路径：可以直接修改assets目录。
 const ASSET_PATH = "assets/";
+
 const CLOTHES_IMAGES = {
   0: ASSET_PATH + "0.png",
   1: ASSET_PATH + "1.png",
@@ -14,84 +21,664 @@ const CLOTHES_IMAGES = {
   5: ASSET_PATH + "5.png",
   6: ASSET_PATH + "6.png"
 };
+
 const CHOICE_IMAGES = {
   rock: ASSET_PATH + "rock.png",
   scissors: ASSET_PATH + "scissors.png",
   paper: ASSET_PATH + "paper.png"
 };
-const CHOICES = $begin:math:display$\"rock\"\, \"scissors\"\, \"paper\"$end:math:display$; const CHOICE_NAMES = { rock: "石头", scissors: "剪刀", paper: "布" };
-const state = { playerInitial: 3, playerClothes: 3, opponentClothes: 6, wins: 0, losses: 0, draws: 0, history: $begin:math:display$$end:math:display$, gameOver: false, result: "", dialogueNode: null, dialogueIndex: 0, typing: false, fullText: "", typeTimer: null, advanceTimer: null, waitingChoice: false, viewingCharacter: false };
+
+const CHOICES = ["rock", "scissors", "paper"];
+
+const CHOICE_NAMES = {
+  rock: "石头",
+  scissors: "剪刀",
+  paper: "布"
+};
+
+/* =========================
+   游戏状态
+   ========================= */
+
+const state = {
+  playerInitial: 3,
+  playerClothes: 3,
+  opponentClothes: 6,
+  wins: 0,
+  losses: 0,
+  draws: 0,
+  history: [],
+  gameOver: false,
+  roundBusy: false,
+  result: "",
+  dialogueNode: null,
+  dialogueIndex: 0,
+  typing: false,
+  fullText: "",
+  typeTimer: null,
+  advanceTimer: null,
+  waitingChoice: false,
+  viewingCharacter: false
+};
+
 const $ = id => document.getElementById(id);
-const startScreen = $("startScreen"); const gameScreen = $("gameScreen"); const dialogueBox = $("dialogueBox"); const dialogueText = $("dialogueText"); const dialogueOptions = $("dialogueOptions");
-// 状态切换函数：集中控制页面显示和对手数字状态图。 function setOpponentState(stateType, value) { const src = stateType === "choice" ? CHOICE_IMAGES$begin:math:display$value$end:math:display$ : CLOTHES_IMAGES$begin:math:display$value$end:math:display$;
-const images = $begin:math:display$\$\(\"opponentImage\"\)\, \$\(\"gameOpponentImage\"\)$end:math:display$;
-images.forEach(img => { const fallback = img.id === "opponentImage" ? $("imageFallback") : $("gameImageFallback");
-fallback.style.display = "none"; img.style.display = "block"; img.onerror = function() { this.style.display = "none"; fallback.style.display = "flex"; fallback.textContent = stateType === "choice" ? ({rock:"✊",scissors:"✌️",paper:"✋"}$begin:math:display$value$end:math:display$ || "✦") : "✦"; }; img.src = src; }); }
-// 显示对手剩余衣物数量对应的数字图。 function setOpponentClothesImage(count) { setOpponentState("clothes", Math.max(0, Math.min(6, count))); }
-// 显示对手本回合出拳图片。 function setOpponentChoiceImage(choice) { setOpponentState("choice", choice); }
-function updateClothesDisplay() { $("playerClothes").textContent = state.playerClothes; $("opponentClothes").textContent = state.opponentClothes; $("startClothes").textContent = state.playerInitial; $("settingCount").textContent = state.playerInitial; }
-function showScreen(screen) { startScreen.classList.toggle("hidden", screen !== "start"); gameScreen.classList.toggle("hidden", screen !== "game"); }
-function updateChoiceButtons() { document.querySelectorAll(".choice").forEach(button => { button.disabled = state.gameOver; }); }
-function addHistory(player, opponent, result, playerChange, opponentChange) { const entry = { player, opponent, result, playerChange, opponentChange }; state.history.push(entry); renderHistory(); }
-function formatChange(change) { return change > 0 ? "+" + change : String(change); }
-function createHistoryItem(entry) { const div = document.createElement("div"); div.className = "history-item"; if (entry.result === "平局") { div.textContent = "平局（不计入）｜玩家：" + CHOICE_NAMES$begin:math:display$entry\.player$end:math:display$ + "｜对手：" + CHOICE_NAMES$begin:math:display$entry\.opponent$end:math:display$ + "｜双方衣物不变"; } else { div.textContent = "玩家：" + CHOICE_NAMES$begin:math:display$entry\.player$end:math:display$ + "｜对手：" + CHOICE_NAMES$begin:math:display$entry\.opponent$end:math:display$ + "｜" + entry.result + "｜玩家衣物：" + formatChange(entry.playerChange) + "｜对手衣物：" + formatChange(entry.opponentChange); } return div; }
-function renderHistory() { $("history").replaceChildren(); state.history.forEach(entry => { $("history").appendChild(createHistoryItem(entry)); }); $("history").scrollTop = $("history").scrollHeight; }
-// 胜率统计逻辑：平局不进入胜率分母。 function calculateWinRate() { const validRounds = state.wins + state.losses; return validRounds === 0 ? 0 : state.wins / validRounds \* 100; }
-// 平局不计入有效回合逻辑：仅胜负增加胜场、负场统计。 function recordValidResult(result) { if (result === "win") { state.wins++; } else if (result === "lose") { state.losses++; } else { state.draws++; } }
-// 对战判定：对手始终纯随机出拳。 function getResult(player, opponent) { if (player === opponent) return "draw";
-if ( (player === "rock" && opponent === "scissors") || (player === "scissors" && opponent === "paper") || (player === "paper" && opponent === "rock") ) { return "win"; } return "lose"; }
-function playRound(playerChoice) { if (state.gameOver) return;
-const opponentChoice = CHOICES$begin:math:display$Math\.floor\(Math\.random\(\) \\\* CHOICES\.length\)$end:math:display$; const result = getResult(playerChoice, opponentChoice);
-// 本回合揭晓：暂时切换为对手出拳图片。 setOpponentChoiceImage(opponentChoice);
-let playerChange = 0; let opponentChange = 0; let message = "";
-if (result === "draw") { message = "平局！双方衣物不变。"; recordValidResult("draw"); // 平局保留记录，但不增加有效回合数。 } else if (result === "win") { state.opponentClothes = Math.max(0, state.opponentClothes - 1); opponentChange = -1; message = "你赢了！对手衣物减少1。"; recordValidResult("win"); } else { state.playerClothes = Math.max(0, state.playerClothes - 1); playerChange = -1; message = "你输了！你的衣物减少1。"; recordValidResult("lose"); }
-addHistory( playerChoice, opponentChoice, result === "draw" ? "平局" : result === "win" ? "玩家胜利" : "玩家失败", playerChange, opponentChange );
-$("roundResult").textContent = "你出：" + CHOICE_NAMES$begin:math:display$playerChoice$end:math:display$ + "｜对手出：" + CHOICE_NAMES$begin:math:display$opponentChoice$end:math:display$ + "｜" + message;
-updateClothesDisplay();
-// 结算完成后切回数字状态图。 setOpponentClothesImage(state.opponentClothes);
-if (state.playerClothes === 0 || state.opponentClothes === 0) { endGame(); } }
-function endGame() { state.gameOver = true; updateChoiceButtons();
-if (state.opponentClothes === 0) { state.result = "win"; $("finalResult").textContent = "你赢了。"; } else { state.result = "lose"; $("finalResult").textContent = "我赢了。"; }
-showSettlement(); }
-function showSettlement() { $("wins").textContent = state.wins; $("losses").textContent = state.losses; $("draws").textContent = state.draws; $("validRounds").textContent = state.wins + state.losses; $("winRate").textContent = calculateWinRate().toFixed(2) + "%";
-$("finalHistory").replaceChildren(); state.history.forEach(entry => { $("finalHistory").appendChild(createHistoryItem(entry)); });
-$("settlement").classList.remove("hidden"); setOpponentClothesImage(state.opponentClothes); }
-function closeSettlement() { $("settlement").classList.add("hidden"); // 关闭结算面板后保留最终数字状态图。 setOpponentClothesImage(state.opponentClothes); beginDialogue(); }
-function resetGame() { clearTimeout(state.typeTimer); clearTimeout(state.advanceTimer);
-state.playerInitial = 3; state.playerClothes = 3; state.opponentClothes = 6; state.wins = 0; state.losses = 0; state.draws = 0; state.history = $begin:math:display$$end:math:display$; state.gameOver = false; state.result = ""; state.dialogueNode = null; state.dialogueIndex = 0; state.typing = false; state.waitingChoice = false; state.viewingCharacter = false;
-$("history").replaceChildren(); $("roundResult").textContent = "选择你的出拳。"; $("settlement").classList.add("hidden"); dialogueBox.classList.add("hidden"); dialogueOptions.classList.add("hidden");
-updateClothesDisplay(); updateChoiceButtons(); setOpponentClothesImage(6); showScreen("start"); }
-function startGame() { state.playerClothes = state.playerInitial; state.opponentClothes = 6; state.wins = 0; state.losses = 0; state.draws = 0; state.history = $begin:math:display$$end:math:display$; state.gameOver = false; state.result = ""; $("history").replaceChildren(); $("roundResult").textContent = "选择你的出拳。"; updateClothesDisplay(); updateChoiceButtons(); setOpponentClothesImage(6); showScreen("game"); }
-// 对话节点与分支逻辑。 const dialogueNodes = { opening: function() { return $begin:math:display$ state\.result \=\=\= \"win\" \? \"你赢了。\" \: \"我赢了。\"\, \"你那副表情……\"\, \"搭档啊。我们放弃这个世界，一起前往下一个吧。\"\, \"还是说，你想继续在这里消磨时间？\" $end:math:display$; }, question: function() { return $begin:math:display$\"你想说什么吗？\"$end:math:display$; }, waste: function() { return $begin:math:display$ \"好吧。\"\, \"反复玩这种无聊的游戏毫无意义。\" $end:math:display$; }, watch: function() { return $begin:math:display$ \"好吧。\"\, \"不管怎么看姿势也不会变的。\" $end:math:display$; } };
-function beginDialogue() { state.dialogueNode = "opening"; state.dialogueIndex = 0; dialogueBox.classList.remove("hidden"); dialogueOptions.classList.add("hidden"); advanceDialogue(); }
-function getCurrentDialogueLines() { return dialogueNodes$begin:math:display$state\.dialogueNode$end:math:display$(); }
-function advanceDialogue() { if (state.waitingChoice || state.typing || state.viewingCharacter) return;
-const lines = getCurrentDialogueLines();
-if (state.dialogueIndex >= lines.length) { if (state.dialogueNode === "opening") { switchDialogueNode("question"); } else if (state.dialogueNode === "waste") { dialogueBox.classList.add("hidden"); setTimeout(resetGame, 550); } else if (state.dialogueNode === "watch") { dialogueBox.classList.add("hidden"); state.viewingCharacter = true; state.dialogueNode = "question"; state.dialogueIndex = 0; setOpponentClothesImage(state.opponentClothes); } return; }
-showTypedText(lines$begin:math:display$state\.dialogueIndex$end:math:display$); }
-function switchDialogueNode(node) { clearTimeout(state.advanceTimer); state.advanceTimer = setTimeout(() => { state.dialogueNode = node; state.dialogueIndex = 0; advanceDialogue(); }, 550); }
-function showTypedText(text) { clearTimeout(state.typeTimer); state.fullText = text; state.typing = true; dialogueText.textContent = ""; $("dialogueHint").textContent = "点击显示全文";
-let index = 0; const delay = 55;
-function typeNext() { if (!state.typing) return; index++; dialogueText.textContent = state.fullText.slice(0, index);
-if (index >= state.fullText.length) { state.typing = false; $("dialogueHint").textContent = "点击继续"; return; } state.typeTimer = setTimeout(typeNext, delay); }
-typeNext(); }
-function finishTyping() { clearTimeout(state.typeTimer); state.typing = false; dialogueText.textContent = state.fullText; $("dialogueHint").textContent = "点击继续"; }
-function showDialogueChoices() { state.waitingChoice = true; dialogueOptions.classList.remove("hidden"); dialogueOptions.replaceChildren();
-const choices = $begin:math:display$ \{ label\: \"消磨时间\"\, value\: \"waste\" \}\, \{ label\: \"想看着你\"\, value\: \"watch\" \} $end:math:display$;
-choices.forEach(item => { const button = document.createElement("button"); button.textContent = item.label; button.addEventListener("click", event => { event.stopPropagation(); state.waitingChoice = false; dialogueOptions.classList.add("hidden"); switchDialogueNode(item.value); }); dialogueOptions.appendChild(button); });
-$("dialogueHint").textContent = "请选择"; }
-function handleDialogueClick() { if (state.viewingCharacter) { // 想看着你分支：点击角色区域返回第三节点。 state.viewingCharacter = false; dialogueBox.classList.remove("hidden"); dialogueNodeQuestion(); return; }
-if (state.waitingChoice) return;
-if (state.typing) { finishTyping(); return; }
-state.dialogueIndex++;
-const lines = getCurrentDialogueLines();
-if (state.dialogueIndex < lines.length) { state.advanceTimer = setTimeout(advanceDialogue, 400); } else if (state.dialogueNode === "opening") { switchDialogueNode("question"); } else if (state.dialogueNode === "waste" || state.dialogueNode === "watch") { advanceDialogue(); } else { advanceDialogue(); } }
-function dialogueNodeQuestion() { state.dialogueNode = "question"; state.dialogueIndex = 0; state.waitingChoice = false; dialogueOptions.classList.add("hidden"); showTypedText("你想说什么吗？"); // 选项在整句显示完成后出现。 const check = () => { if (state.typing) { setTimeout(check, 80); } else { showDialogueChoices(); } }; setTimeout(check, 80); }
-// 开始画面衣物数量设置。 $("increase").addEventListener("click", () => { if (state.playerInitial < 10) state.playerInitial++; updateClothesDisplay(); });
-$("decrease").addEventListener("click", () => { if (state.playerInitial > 1) state.playerInitial--; updateClothesDisplay(); });
+
+const startScreen = $("startScreen");
+const gameScreen = $("gameScreen");
+const dialogueBox = $("dialogueBox");
+const dialogueText = $("dialogueText");
+const dialogueOptions = $("dialogueOptions");
+
+/* =========================
+   对手贴图状态切换
+   ========================= */
+
+// 状态切换函数：统一管理数字图和出拳图。
+function setOpponentState(type, value) {
+  const src = type === "choice"
+    ? CHOICE_IMAGES[value]
+    : CLOTHES_IMAGES[value];
+
+  const images = [
+    $("opponentImage"),
+    $("gameOpponentImage")
+  ];
+
+  images.forEach(img => {
+    const fallback = img.id === "opponentImage"
+      ? $("imageFallback")
+      : $("gameImageFallback");
+
+    fallback.style.display = "none";
+    img.style.display = "block";
+
+    img.onerror = function() {
+      this.style.display = "none";
+      fallback.style.display = "flex";
+
+      if (type === "choice") {
+        const emojis = {
+          rock: "✊",
+          scissors: "✌️",
+          paper: "✋"
+        };
+        fallback.textContent = emojis[value] || "✦";
+      } else {
+        fallback.textContent = "✦";
+      }
+    };
+
+    img.src = src;
+  });
+}
+
+function setOpponentClothesImage(count) {
+  setOpponentState(
+    "clothes",
+    Math.max(0, Math.min(6, count))
+  );
+}
+
+function setOpponentChoiceImage(choice) {
+  setOpponentState("choice", choice);
+}
+
+/* =========================
+   界面更新
+   ========================= */
+
+function updateClothesDisplay() {
+  $("playerClothes").textContent = state.playerClothes;
+  $("opponentClothes").textContent = state.opponentClothes;
+  $("startClothes").textContent = state.playerInitial;
+  $("settingCount").textContent = state.playerInitial;
+}
+
+function showScreen(screen) {
+  startScreen.classList.toggle("hidden", screen !== "start");
+  gameScreen.classList.toggle("hidden", screen !== "game");
+}
+
+function updateChoiceButtons() {
+  document.querySelectorAll(".choice").forEach(button => {
+    button.disabled = state.gameOver || state.roundBusy;
+  });
+}
+
+/* =========================
+   历史记录
+   ========================= */
+
+function formatChange(change) {
+  return change > 0 ? "+" + change : String(change);
+}
+
+function createHistoryItem(entry) {
+  const div = document.createElement("div");
+  div.className = "history-item";
+
+  if (entry.result === "平局") {
+    div.textContent =
+      "平局（不计入）｜玩家：" +
+      CHOICE_NAMES[entry.player] +
+      "｜对手：" +
+      CHOICE_NAMES[entry.opponent] +
+      "｜双方衣物不变";
+  } else {
+    div.textContent =
+      "玩家：" + CHOICE_NAMES[entry.player] +
+      "｜对手：" + CHOICE_NAMES[entry.opponent] +
+      "｜" + entry.result +
+      "｜玩家衣物：" + formatChange(entry.playerChange) +
+      "｜对手衣物：" + formatChange(entry.opponentChange);
+  }
+
+  return div;
+}
+
+function addHistory(player, opponent, result, playerChange, opponentChange) {
+  state.history.push({
+    player,
+    opponent,
+    result,
+    playerChange,
+    opponentChange
+  });
+
+  renderHistory();
+}
+
+function renderHistory() {
+  const history = $("history");
+  history.replaceChildren();
+
+  state.history.forEach(entry => {
+    history.appendChild(createHistoryItem(entry));
+  });
+
+  history.scrollTop = history.scrollHeight;
+}
+
+/* =========================
+   统计逻辑
+   ========================= */
+
+// 胜率统计逻辑：胜场 / 有效回合数。
+function calculateWinRate() {
+  const validRounds = state.wins + state.losses;
+
+  return validRounds === 0
+    ? 0
+    : state.wins / validRounds * 100;
+}
+
+// 平局不计入有效回合逻辑。
+function recordValidResult(result) {
+  if (result === "win") {
+    state.wins++;
+  } else if (result === "lose") {
+    state.losses++;
+  } else {
+    state.draws++;
+  }
+}
+
+/* =========================
+   出拳判定
+   ========================= */
+
+function getResult(player, opponent) {
+  if (player === opponent) return "draw";
+
+  if (
+    (player === "rock" && opponent === "scissors") ||
+    (player === "scissors" && opponent === "paper") ||
+    (player === "paper" && opponent === "rock")
+  ) {
+    return "win";
+  }
+
+  return "lose";
+}
+
+/* =========================
+   对战逻辑
+   ========================= */
+
+function playRound(playerChoice) {
+  if (state.gameOver || state.roundBusy) return;
+
+  state.roundBusy = true;
+  updateChoiceButtons();
+
+  // 对手完全随机出拳。
+  const opponentChoice =
+    CHOICES[Math.floor(Math.random() * CHOICES.length)];
+
+  const result = getResult(playerChoice, opponentChoice);
+
+  // 揭晓对手出拳贴图。
+  setOpponentChoiceImage(opponentChoice);
+
+  let playerChange = 0;
+  let opponentChange = 0;
+  let message = "";
+
+  if (result === "draw") {
+    message = "平局！双方衣物不变。";
+    recordValidResult("draw");
+
+  } else if (result === "win") {
+    state.opponentClothes = Math.max(0, state.opponentClothes - 1);
+    opponentChange = -1;
+    message = "你赢了！对手衣物减少1。";
+    recordValidResult("win");
+
+  } else {
+    state.playerClothes = Math.max(0, state.playerClothes - 1);
+    playerChange = -1;
+    message = "你输了！你的衣物减少1。";
+    recordValidResult("lose");
+  }
+
+  const resultText = result === "draw"
+    ? "平局"
+    : result === "win"
+      ? "玩家胜利"
+      : "玩家失败";
+
+  addHistory(
+    playerChoice,
+    opponentChoice,
+    resultText,
+    playerChange,
+    opponentChange
+  );
+
+  $("roundResult").textContent =
+    "你出：" + CHOICE_NAMES[playerChoice] +
+    "｜对手出：" + CHOICE_NAMES[opponentChoice] +
+    "｜" + message;
+
+  updateClothesDisplay();
+
+  const finished =
+    state.playerClothes === 0 ||
+    state.opponentClothes === 0;
+
+  // 展示出拳图片后切回数字状态图。
+  setTimeout(() => {
+    setOpponentClothesImage(state.opponentClothes);
+
+    state.roundBusy = false;
+    updateChoiceButtons();
+
+    if (finished) {
+      endGame();
+    }
+  }, 650);
+}
+
+/* =========================
+   游戏结束与结算
+   ========================= */
+
+function endGame() {
+  state.gameOver = true;
+  updateChoiceButtons();
+
+  if (state.opponentClothes === 0) {
+    state.result = "win";
+    $("finalResult").textContent = "你赢了。";
+  } else {
+    state.result = "lose";
+    $("finalResult").textContent = "我赢了。";
+  }
+
+  showSettlement();
+}
+
+function showSettlement() {
+  $("wins").textContent = state.wins;
+  $("losses").textContent = state.losses;
+  $("draws").textContent = state.draws;
+  $("validRounds").textContent = state.wins + state.losses;
+  $("winRate").textContent = calculateWinRate().toFixed(2) + "%";
+
+  const finalHistory = $("finalHistory");
+  finalHistory.replaceChildren();
+
+  state.history.forEach(entry => {
+    finalHistory.appendChild(createHistoryItem(entry));
+  });
+
+  $("settlement").classList.remove("hidden");
+  setOpponentClothesImage(state.opponentClothes);
+}
+
+/* =========================
+   游戏初始化与重置
+   ========================= */
+
+function startGame() {
+  state.playerClothes = state.playerInitial;
+  state.opponentClothes = 6;
+  state.wins = 0;
+  state.losses = 0;
+  state.draws = 0;
+  state.history = [];
+  state.gameOver = false;
+  state.roundBusy = false;
+  state.result = "";
+
+  $("history").replaceChildren();
+  $("roundResult").textContent = "选择你的出拳。";
+
+  $("settlement").classList.add("hidden");
+  dialogueBox.classList.add("hidden");
+
+  updateClothesDisplay();
+  updateChoiceButtons();
+  setOpponentClothesImage(6);
+  showScreen("game");
+}
+
+function resetGame() {
+  clearTimeout(state.typeTimer);
+  clearTimeout(state.advanceTimer);
+
+  state.playerInitial = 3;
+  state.playerClothes = 3;
+  state.opponentClothes = 6;
+  state.wins = 0;
+  state.losses = 0;
+  state.draws = 0;
+  state.history = [];
+  state.gameOver = false;
+  state.roundBusy = false;
+  state.result = "";
+  state.dialogueNode = null;
+  state.dialogueIndex = 0;
+  state.typing = false;
+  state.waitingChoice = false;
+  state.viewingCharacter = false;
+
+  $("history").replaceChildren();
+  $("roundResult").textContent = "选择你的出拳。";
+
+  $("settlement").classList.add("hidden");
+  dialogueBox.classList.add("hidden");
+  dialogueOptions.classList.add("hidden");
+
+  updateClothesDisplay();
+  updateChoiceButtons();
+  setOpponentClothesImage(6);
+  showScreen("start");
+}
+
+/* =========================
+   对话节点与分支逻辑
+   ========================= */
+
+const dialogueNodes = {
+  opening: function() {
+    return [
+      state.result === "win" ? "你赢了。" : "我赢了。",
+      "你那副表情……",
+      "搭档啊。我们放弃这个世界，一起前往下一个吧。",
+      "还是说，你想继续在这里消磨时间？"
+    ];
+  },
+
+  question: function() {
+    return ["你想说什么吗？"];
+  },
+
+  waste: function() {
+    return [
+      "好吧。",
+      "反复玩这种无聊的游戏毫无意义。"
+    ];
+  },
+
+  watch: function() {
+    return [
+      "好吧。",
+      "不管怎么看姿势也不会变的。"
+    ];
+  }
+};
+
+function getCurrentDialogueLines() {
+  return dialogueNodes[state.dialogueNode]();
+}
+
+function beginDialogue() {
+  state.dialogueNode = "opening";
+  state.dialogueIndex = 0;
+
+  dialogueBox.classList.remove("hidden");
+  dialogueOptions.classList.add("hidden");
+
+  advanceDialogue();
+}
+
+function switchDialogueNode(node) {
+  clearTimeout(state.advanceTimer);
+
+  state.advanceTimer = setTimeout(() => {
+    state.dialogueNode = node;
+    state.dialogueIndex = 0;
+    advanceDialogue();
+  }, 550);
+}
+
+function advanceDialogue() {
+  if (
+    state.waitingChoice ||
+    state.typing ||
+    state.viewingCharacter
+  ) return;
+
+  const lines = getCurrentDialogueLines();
+
+  if (state.dialogueIndex >= lines.length) {
+    if (state.dialogueNode === "opening") {
+      switchDialogueNode("question");
+
+    } else if (state.dialogueNode === "question") {
+      showDialogueChoices();
+
+    } else if (state.dialogueNode === "waste") {
+      dialogueBox.classList.add("hidden");
+      setTimeout(resetGame, 550);
+
+    } else if (state.dialogueNode === "watch") {
+      dialogueBox.classList.add("hidden");
+      state.viewingCharacter = true;
+      state.dialogueNode = "question";
+      state.dialogueIndex = 0;
+      setOpponentClothesImage(state.opponentClothes);
+    }
+
+    return;
+  }
+
+  showTypedText(lines[state.dialogueIndex]);
+}
+
+/* =========================
+   打字机效果
+   ========================= */
+
+function showTypedText(text) {
+  clearTimeout(state.typeTimer);
+
+  state.fullText = text;
+  state.typing = true;
+  dialogueText.textContent = "";
+
+  $("dialogueHint").textContent = "点击显示全文";
+
+  let index = 0;
+
+  function typeNext() {
+    if (!state.typing) return;
+
+    index++;
+    dialogueText.textContent = state.fullText.slice(0, index);
+
+    if (index >= state.fullText.length) {
+      state.typing = false;
+      $("dialogueHint").textContent = "点击继续";
+      return;
+    }
+
+    state.typeTimer = setTimeout(typeNext, 55);
+  }
+
+  typeNext();
+}
+
+function finishTyping() {
+  clearTimeout(state.typeTimer);
+  state.typing = false;
+  dialogueText.textContent = state.fullText;
+  $("dialogueHint").textContent = "点击继续";
+}
+
+/* =========================
+   对话选项
+   ========================= */
+
+function showDialogueChoices() {
+  state.waitingChoice = true;
+
+  dialogueOptions.classList.remove("hidden");
+  dialogueOptions.replaceChildren();
+
+  const choices = [
+    { label: "消磨时间", value: "waste" },
+    { label: "想看着你", value: "watch" }
+  ];
+
+  choices.forEach(item => {
+    const button = document.createElement("button");
+    button.textContent = item.label;
+
+    button.addEventListener("click", event => {
+      event.stopPropagation();
+
+      state.waitingChoice = false;
+      dialogueOptions.classList.add("hidden");
+
+      switchDialogueNode(item.value);
+    });
+
+    dialogueOptions.appendChild(button);
+  });
+
+  $("dialogueHint").textContent = "请选择";
+}
+
+/* =========================
+   对话点击推进
+   ========================= */
+
+function dialogueNodeQuestion() {
+  state.dialogueNode = "question";
+  state.dialogueIndex = 0;
+  state.waitingChoice = false;
+
+  dialogueOptions.classList.add("hidden");
+
+  advanceDialogue();
+}
+
+function handleDialogueClick() {
+  if (state.viewingCharacter) {
+    state.viewingCharacter = false;
+    dialogueBox.classList.remove("hidden");
+    dialogueNodeQuestion();
+    return;
+  }
+
+  if (state.waitingChoice) return;
+
+  if (state.typing) {
+    finishTyping();
+    return;
+  }
+
+  state.dialogueIndex++;
+
+  state.advanceTimer = setTimeout(() => {
+    advanceDialogue();
+  }, 450);
+}
+
+/* =========================
+   事件注册
+   ========================= */
+
+// 增加玩家初始衣物。
+$("increase").addEventListener("click", () => {
+  if (state.playerInitial < 10) {
+    state.playerInitial++;
+  }
+  updateClothesDisplay();
+});
+
+// 减少玩家初始衣物。
+$("decrease").addEventListener("click", () => {
+  if (state.playerInitial > 1) {
+    state.playerInitial--;
+  }
+  updateClothesDisplay();
+});
+
+// 开始游戏。
 $("startButton").addEventListener("click", startGame);
-document.querySelectorAll(".choice").forEach(button => { button.addEventListener("click", () => { playRound(button.dataset.choice); }); });
-$("closeSettlement").addEventListener("click", closeSettlement);
-dialogueBox.addEventListener("click", event => { if (event.target.closest("#dialogueOptions")) return; handleDialogueClick(); });
-// 角色展示期间，点击页面任意位置返回第三节点。 document.addEventListener("click", event => { if ( state.viewingCharacter && $("settlement").classList.contains("hidden") && !event.target.closest("#dialogueBox") ) { state.viewingCharacter = false; dialogueBox.classList.remove("hidden"); dialogueNodeQuestion(); } });
-// 初始化。 updateClothesDisplay(); setOpponentClothesImage(6); showScreen("start"); </script> </body> </html>
+
+// 三个出拳按钮。
+document.querySelectorAll(".choice").forEach(button => {
+  button.addEventListener("click", () => {
+    playRound(button.dataset.choice);
+  });
+});
+
+// 关闭结算。
+$("closeSettlement").addEventListener("click", () => {
+  $("settlement").classList.add("hidden");
+  setOpponentClothesImage(state.opponentClothes);
+  beginDialogue();
+});
+
+// 对话框点击。
+dialogueBox.addEventListener("click", event => {
+  if (event.target.closest("#dialogueOptions")) return;
+  handleDialogueClick();
+});
+
+// 想看着你分支：点击页面任意位置返回选项。
+document.addEventListener("click", event => {
+  if (
+    state.viewingCharacter &&
+    $("settlement").classList.contains("hidden") &&
+    !event.target.closest("#dialogueBox")
+  ) {
+    state.viewingCharacter = false;
+    dialogueBox.classList.remove("hidden");
+    dialogueNodeQuestion();
+  }
+});
+
+/* =========================
+   初始状态
+   ========================= */
+
+updateClothesDisplay();
+setOpponentClothesImage(6);
+showScreen("start");
+</script>
+ </body> </html>
