@@ -279,7 +279,7 @@
     </section>
 
     <section id="gameScreen" class="screen hidden">
-      <h1>石头剪刀布～</h1>
+      <h1><!--标题--></h1>
 
       <div class="character-area">
         <img id="gameOpponentImage" src="assets/6.png" alt="对手">
@@ -548,7 +548,7 @@
           win: "*是你赢了。",
           lose: "*是我赢了。"
         },
-        "*你这副表情……简直用语言形容。",
+        "*你这副表情……简直无法用语言形容。",
         "*反复进行这种游戏是毫无意义的。",
         "*……继续下去也只是浪费时间，对吧？"
       ],
@@ -616,7 +616,7 @@
           return;
         }
 
-        state.typeTimer = setTimeout(typeNext, 150);
+        state.typeTimer = setTimeout(typeNext, 80);
       }
 
       typeNext();
