@@ -3,7 +3,22 @@
 <div id="settlement" class="hidden"> <div class="settlement-content"> <h2>游戏结束</h2> <div id="finalResult"></div> <div class="statistics"> <div class="stat"><strong id="wins">0</strong><small>胜场</small></div> <div class="stat"><strong id="losses">0</strong><small>负场</small></div> <div class="stat"><strong id="draws">0</strong><small>平局次数</small></div> <div class="stat"><strong id="validRounds">0</strong><small>有效回合</small></div> <div class="stat"><strong id="winRate">0%</strong><small>胜率</small></div> </div> <div class="settlement-history"> <h3>历史记录</h3> <div id="finalHistory"></div> </div> <p>点击关闭</p> <button id="closeSettlement">关闭</button> </div> </div>
 <div id="dialogueBox" class="hidden"> <div id="dialogueText"></div> <div id="dialogueOptions" class="hidden"></div> <div class="dialogue-hint" id="dialogueHint">点击继续</div> </div>
 <script> "use strict";
-// 对手贴图路径：可在此处统一替换资源目录。 const ASSET_PATH = "assets/"; const CLOTHES_IMAGES = { 0: ASSET_PATH + "0.png", 1: ASSET_PATH + "1.png", 2: ASSET_PATH + "2.png", 3: ASSET_PATH + "3.png", 4: ASSET_PATH + "4.png", 5: ASSET_PATH + "5.png", 6: ASSET_PATH + "6.png" }; const CHOICE_IMAGES = { rock: ASSET_PATH + "rock.png", scissors: ASSET_PATH + "scissors.png", paper: ASSET_PATH + "paper.png" };
+// 对手贴图路径：可在此处统一替换资源目录。
+const ASSET_PATH = "assets/";
+const CLOTHES_IMAGES = {
+  0: ASSET_PATH + "0.png",
+  1: ASSET_PATH + "1.png",
+  2: ASSET_PATH + "2.png",
+  3: ASSET_PATH + "3.png",
+  4: ASSET_PATH + "4.png",
+  5: ASSET_PATH + "5.png",
+  6: ASSET_PATH + "6.png"
+};
+const CHOICE_IMAGES = {
+  rock: ASSET_PATH + "rock.png",
+  scissors: ASSET_PATH + "scissors.png",
+  paper: ASSET_PATH + "paper.png"
+};
 const CHOICES = $begin:math:display$\"rock\"\, \"scissors\"\, \"paper\"$end:math:display$; const CHOICE_NAMES = { rock: "石头", scissors: "剪刀", paper: "布" };
 const state = { playerInitial: 3, playerClothes: 3, opponentClothes: 6, wins: 0, losses: 0, draws: 0, history: $begin:math:display$$end:math:display$, gameOver: false, result: "", dialogueNode: null, dialogueIndex: 0, typing: false, fullText: "", typeTimer: null, advanceTimer: null, waitingChoice: false, viewingCharacter: false };
 const $ = id => document.getElementById(id);
