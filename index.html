@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>石头剪刀布～</title>
-  <style>
+  <style>   
     * {
       box-sizing: border-box;
     }
@@ -159,23 +159,6 @@
       margin: 16px 0;
     }
 
-    #history {
-      max-height: 190px;
-      overflow-y: auto;
-      text-align: left;
-      border-top: 1px solid #444;
-      border-bottom: 1px solid #444;
-      padding: 8px 12px;
-      margin: 20px 0;
-    }
-
-    .history-item {
-      padding: 7px 0;
-      border-bottom: 1px solid #222;
-      font-size: 13px;
-      line-height: 1.7;
-    }
-
     #dialogueBox {
       position: fixed;
       z-index: 10;
@@ -218,66 +201,6 @@
       min-width: 110px;
     }
 
-    #settlement {
-      position: fixed;
-      z-index: 20;
-      inset: 0;
-      background: rgba(0, 0, 0, .97);
-      overflow-y: auto;
-      padding: 25px 18px 40px;
-    }
-
-    .settlement-content {
-      max-width: 680px;
-      margin: 0 auto;
-      text-align: center;
-    }
-
-    #settlement h2 {
-      font-size: 25px;
-      font-weight: 400;
-      margin: 10px 0 25px;
-    }
-
-    .statistics {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 12px;
-      margin: 22px 0;
-    }
-
-    .stat {
-      border: 1px solid #555;
-      padding: 14px 5px;
-    }
-
-    .stat strong {
-      display: block;
-      font-size: 22px;
-      font-weight: 400;
-      margin-bottom: 7px;
-    }
-
-    .stat small {
-      color: #aaa;
-    }
-
-    .settlement-history {
-      text-align: left;
-      margin-top: 25px;
-    }
-
-    .settlement-history h3 {
-      font-weight: 400;
-      font-size: 17px;
-    }
-
-    #closeSettlement {
-      margin-top: 25px;
-      width: 100%;
-      max-width: 280px;
-    }
-
     @media (max-width: 480px) {
       #app {
         padding-top: 12px;
@@ -318,17 +241,14 @@
         padding: 17px 20px;
         padding-bottom: calc(18px + env(safe-area-inset-bottom));
       }
+      img {
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-user-drag: none;
+      }
 
       #dialogueText {
         font-size: 16px;
-      }
-
-      .statistics {
-        gap: 7px;
-      }
-
-      .stat {
-        padding: 12px 3px;
       }
     }
   </style>
@@ -340,18 +260,18 @@
       <h1>石头剪刀布～</h1>
 
       <div class="character-area">
-        <img id="opponentImage" src="assets/6.png" alt="对手">
+        <img id="opponentImage" src="assets/6.png" alt="Chara酱德斯～">
         <div id="imageFallback" class="image-fallback">✦</div>
       </div>
 
       <div class="status">
-        <span>Chara的衣物：<strong>6</strong></span>
-        <span>你的衣物：<strong id="startClothes">3</strong></span>
+        <span>Chara的衣物：<strong>6</strong>件</span>
+        <span>你的衣物：<strong id="startClothes">3</strong>件</span>
       </div>
 
       <div class="setting">
         <button id="decrease">－</button>
-        <span>你的初始衣物数量：<strong id="settingCount">3</strong></span>
+        <span>你的初始衣物：<strong id="settingCount">3</strong>件</span>
         <button id="increase">＋</button>
       </div>
 
@@ -389,51 +309,7 @@
           <span>布</span>
         </button>
       </div>
-
-      <div id="history"></div>
     </section>
-  </div>
-
-  <div id="settlement" class="hidden">
-    <div class="settlement-content">
-      <h2>游戏结束</h2>
-      <div id="finalResult"></div>
-
-      <div class="statistics">
-        <div class="stat">
-          <strong id="wins">0</strong>
-          <small>胜场</small>
-        </div>
-
-        <div class="stat">
-          <strong id="losses">0</strong>
-          <small>负场</small>
-        </div>
-
-        <div class="stat">
-          <strong id="draws">0</strong>
-          <small>平局次数</small>
-        </div>
-
-        <div class="stat">
-          <strong id="validRounds">0</strong>
-          <small>有效回合</small>
-        </div>
-
-        <div class="stat">
-          <strong id="winRate">0%</strong>
-          <small>胜率</small>
-        </div>
-      </div>
-
-      <div class="settlement-history">
-        <h3>历史记录</h3>
-        <div id="finalHistory"></div>
-      </div>
-
-      <p>点击关闭</p>
-      <button id="closeSettlement">关闭</button>
-    </div>
   </div>
 
   <div id="dialogueBox" class="hidden">
@@ -465,20 +341,10 @@
 
     const CHOICES = ["rock", "scissors", "paper"];
 
-    const CHOICE_NAMES = {
-      rock: "石头",
-      scissors: "剪刀",
-      paper: "布"
-    };
-
     const state = {
       playerInitial: 3,
       playerClothes: 3,
       opponentClothes: 6,
-      wins: 0,
-      losses: 0,
-      draws: 0,
-      history: [],
       gameOver: false,
       result: "",
       roundResolving: false,
@@ -574,65 +440,6 @@
       return "lose";
     }
 
-    function calculateWinRate() {
-      const validRounds = state.wins + state.losses;
-
-      if (validRounds === 0) {
-        return 0;
-      }
-
-      return state.wins / validRounds * 100;
-    }
-
-    function recordValidResult(result) {
-      if (result === "win") {
-        state.wins++;
-      } else if (result === "lose") {
-        state.losses++;
-      } else {
-        state.draws++;
-      }
-    }
-
-    function createHistoryItem(entry) {
-      const div = document.createElement("div");
-      div.className = "history-item";
-
-      if (entry.result === "draw") {
-        div.textContent =
-          "平局（不计入）｜玩家：" +
-          CHOICE_NAMES[entry.player] +
-          "｜对手：" +
-          CHOICE_NAMES[entry.opponent] +
-          "｜双方衣物不变";
-      } else {
-        div.textContent =
-          "玩家：" +
-          CHOICE_NAMES[entry.player] +
-          "｜对手：" +
-          CHOICE_NAMES[entry.opponent] +
-          "｜" +
-          (entry.result === "win" ? "玩家胜利" : "玩家失败") +
-          "｜玩家衣物：" +
-          entry.playerChange +
-          "｜对手衣物：" +
-          entry.opponentChange;
-      }
-
-      return div;
-    }
-
-    function renderHistory() {
-      const history = $("history");
-      history.replaceChildren();
-
-      state.history.forEach(entry => {
-        history.appendChild(createHistoryItem(entry));
-      });
-
-      history.scrollTop = history.scrollHeight;
-    }
-
     function playRound(playerChoice) {
       if (state.gameOver || state.roundResolving) {
         return;
@@ -646,51 +453,21 @@
 
       const result = getResult(playerChoice, opponentChoice);
 
+      // 显示对手出拳图片。
       setOpponentChoiceImage(opponentChoice);
 
-      let playerChange = 0;
-      let opponentChange = 0;
-
-      if (result === "draw") {
-        recordValidResult("draw");
-      } else if (result === "win") {
+      // 根据胜负改变衣物数量。
+      if (result === "win") {
         state.opponentClothes =
           Math.max(0, state.opponentClothes - 1);
-
-        opponentChange = -1;
-        recordValidResult("win");
-      } else {
+      } else if (result === "lose") {
         state.playerClothes =
           Math.max(0, state.playerClothes - 1);
-
-        playerChange = -1;
-        recordValidResult("lose");
       }
 
-      state.history.push({
-        player: playerChoice,
-        opponent: opponentChoice,
-        result,
-        playerChange,
-        opponentChange
-      });
-
-      renderHistory();
       updateClothesDisplay();
 
-      $("roundResult").textContent =
-        "你出：" + CHOICE_NAMES[playerChoice] +
-        "｜对手出：" + CHOICE_NAMES[opponentChoice] +
-        "｜" +
-        (
-          result === "draw"
-            ? "平局！双方衣物不变。"
-            : result === "win"
-              ? "你赢了！对手衣物减少1。"
-              : "你输了！你的衣物减少1。"
-        );
-
-      // 延长出拳展示时间。
+      // 出拳图示展示900毫秒后恢复衣物状态图片。
       state.roundTimer = setTimeout(() => {
         setOpponentClothesImage(state.opponentClothes);
 
@@ -704,7 +481,7 @@
         } else {
           updateChoiceButtons();
         }
-      }, 1800);
+      }, 900);
     }
 
     function endGame() {
@@ -714,40 +491,10 @@
 
       if (state.opponentClothes === 0) {
         state.result = "win";
-        $("finalResult").textContent = "你赢了。";
       } else {
         state.result = "lose";
-        $("finalResult").textContent = "我赢了。";
       }
 
-      showSettlement();
-    }
-
-    function showSettlement() {
-      $("wins").textContent = state.wins;
-      $("losses").textContent = state.losses;
-      $("draws").textContent = state.draws;
-
-      $("validRounds").textContent =
-        state.wins + state.losses;
-
-      $("winRate").textContent =
-        calculateWinRate().toFixed(2) + "%";
-
-      const finalHistory = $("finalHistory");
-      finalHistory.replaceChildren();
-
-      state.history.forEach(entry => {
-        finalHistory.appendChild(createHistoryItem(entry));
-      });
-
-      $("settlement").classList.remove("hidden");
-      setOpponentClothesImage(state.opponentClothes);
-    }
-
-    function closeSettlement() {
-      $("settlement").classList.add("hidden");
-      setOpponentClothesImage(state.opponentClothes);
       beginDialogue();
     }
 
@@ -756,15 +503,10 @@
 
       state.playerClothes = state.playerInitial;
       state.opponentClothes = 6;
-      state.wins = 0;
-      state.losses = 0;
-      state.draws = 0;
-      state.history = [];
       state.gameOver = false;
       state.result = "";
       state.roundResolving = false;
 
-      $("history").replaceChildren();
       $("roundResult").textContent = "选择出拳";
 
       updateClothesDisplay();
@@ -781,10 +523,6 @@
       state.playerInitial = 3;
       state.playerClothes = 3;
       state.opponentClothes = 6;
-      state.wins = 0;
-      state.losses = 0;
-      state.draws = 0;
-      state.history = [];
       state.gameOver = false;
       state.result = "";
       state.roundResolving = false;
@@ -794,9 +532,7 @@
       state.waitingChoice = false;
       state.viewingCharacter = false;
 
-      $("history").replaceChildren();
       $("roundResult").textContent = "选择出拳";
-      $("settlement").classList.add("hidden");
       $("dialogueBox").classList.add("hidden");
       $("dialogueOptions").classList.add("hidden");
 
@@ -809,11 +545,11 @@
     const dialogueNodes = {
       opening: [
         {
-          win: "你赢了。",
-          lose: "我赢了。"
+          win: "*是你赢了。",
+          lose: "*是我赢了。"
         },
-        "*你那副表情……简直无法用言语形容。",
-        "*反复进行这种游戏毫无意义。",
+        "*你这副表情……简直用语言形容。",
+        "*反复进行这种游戏是毫无意义的。",
         "*……继续下去也只是浪费时间，对吧？"
       ],
       question: [
@@ -824,7 +560,7 @@
       ],
       watch: [
         "*好吧。",
-        "*不管怎么看，姿势也不会变的。"
+        "*不管你怎么看，我的姿势也不会变一下。"
       ]
     };
 
@@ -861,7 +597,7 @@
       state.onDialogueComplete = onComplete || null;
 
       $("dialogueText").textContent = "";
-      $("dialogueHint").textContent = "点击显示全文";
+      $("dialogueHint").textContent = "点击继续";
 
       let index = 0;
 
@@ -880,7 +616,7 @@
           return;
         }
 
-        state.typeTimer = setTimeout(typeNext, 45);
+        state.typeTimer = setTimeout(typeNext, 150);
       }
 
       typeNext();
@@ -1062,8 +798,6 @@
       });
     });
 
-    $("closeSettlement").addEventListener("click", closeSettlement);
-
     $("dialogueBox").addEventListener("click", event => {
       if (event.target.closest("#dialogueOptions")) {
         return;
@@ -1072,11 +806,9 @@
       handleDialogueClick();
     });
 
-    document.addEventListener("click", event => {
-      if (
-        state.viewingCharacter &&
-        !event.target.closest("#settlement")
-      ) {
+    // 查看角色后，点击任意位置返回问题节点。
+    document.addEventListener("click", () => {
+      if (state.viewingCharacter) {
         returnToQuestionNode();
       }
     });
